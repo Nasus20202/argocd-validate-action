@@ -495,6 +495,49 @@ class TestRenderSource:
 
         mock_resolver.resolve.assert_not_called()
 
+    @pytest.mark.parametrize(
+        "repo_url",
+        ["docker.io/envoyproxy", "oci://docker.io/envoyproxy", "docker.io/envoyproxy/"],
+    )
+    def test_oci_chart_source(self, tmp_path, app, repo_url):
+        """OCI Helm sources are passed to helm as oci://<repo>/<chart>."""
+        source = Source(
+            repo_url=repo_url,
+            chart="gateway-helm",
+            target_revision="1.10.0",
+            helm=HelmConfig(),
+        )
+        mock_resolver = MagicMock(spec=RepoResolver)
+        output = tmp_path / "output"
+
+        with patch("src.renderer.subprocess.run") as mock_run:
+            mock_result = MagicMock()
+            mock_result.returncode = 0
+            mock_result.stdout = ""
+            mock_result.stderr = ""
+            mock_run.return_value = mock_result
+
+            render_source(source, app, output, mock_resolver)
+
+        cmd = mock_run.call_args[0][0]
+        assert "oci://docker.io/envoyproxy/gateway-helm" in cmd
+        assert "--repo" not in cmd
+        assert cmd[cmd.index("--version") + 1] == "1.10.0"
+        mock_resolver.resolve.assert_not_called()
+
+    def test_http_chart_source_uses_repo_flag(self, tmp_path, app):
+        source = Source(
+            repo_url="https://helm.cilium.io",
+            chart="cilium",
+            target_revision="1.20.5",
+            helm=HelmConfig(),
+        )
+        with patch("src.renderer.subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+            render_source(source, app, tmp_path / "output", MagicMock(spec=RepoResolver))
+        cmd = mock_run.call_args[0][0]
+        assert cmd[cmd.index("--repo") + 1] == "https://helm.cilium.io"
+
     def test_directory_source_dispatched(self, tmp_path, app, resolver):
         src_dir = tmp_path / "manifests"
         src_dir.mkdir()
