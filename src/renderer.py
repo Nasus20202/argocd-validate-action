@@ -57,6 +57,22 @@ def get_kube_version(override: str | None = None) -> str:
     return DEFAULT_KUBE_VERSION
 
 
+def _oci_chart_ref(repo_url: str, chart: str) -> str | None:
+    """Return the helm OCI reference for an OCI Helm source, else None.
+
+    Argo CD writes OCI Helm sources as a registry path without a scheme
+    (``repoURL: registry-1.docker.io/bitnamicharts``, ``chart: nginx``) or
+    with an explicit ``oci://`` prefix. ``helm --repo`` only accepts HTTP(S)
+    chart repositories, so these must be passed as ``oci://<repo>/<chart>``.
+    """
+    url = repo_url.rstrip("/")
+    if url.startswith("oci://"):
+        return f"{url}/{chart}"
+    if "://" not in url:
+        return f"oci://{url}/{chart}"
+    return None
+
+
 def render_helm(
     source: Source,
     app: Application,
@@ -98,7 +114,11 @@ def render_helm(
 
     if chart:
         # Chart from Helm repository — Helm handles fetching, no git clone needed
-        cmd.extend([chart, "--repo", source.repo_url])
+        oci_ref = _oci_chart_ref(source.repo_url, chart)
+        if oci_ref:
+            cmd.append(oci_ref)
+        else:
+            cmd.extend([chart, "--repo", source.repo_url])
         if version:
             cmd.extend(["--version", version])
     else:
