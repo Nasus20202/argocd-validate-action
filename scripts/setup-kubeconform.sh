@@ -3,12 +3,8 @@
 set -euo pipefail
 
 ARCH="${KUBECONFORM_ARCH:-amd64}"
-# Pinned rather than resolved from the GitHub API: unauthenticated API
-# calls share a 60 requests per hour limit per runner IP and fail the job
-# once it is hit.
-# renovate: datasource=github-releases depName=yannh/kubeconform
-DEFAULT_VERSION="0.8.0"
-VERSION="${KUBECONFORM_VERSION:-$DEFAULT_VERSION}"
+# The version is pinned in action.yaml, where Renovate keeps it up to date.
+VERSION="${KUBECONFORM_VERSION:?KUBECONFORM_VERSION must be set}"
 
 BIN_URL="https://github.com/yannh/kubeconform/releases/download/v${VERSION}/kubeconform-linux-${ARCH}.tar.gz"
 
