@@ -75,6 +75,9 @@ runs:
 
     - name: Set up Kubeconform
       shell: bash
+      env:
+        # renovate: datasource=github-releases depName=yannh/kubeconform
+        KUBECONFORM_VERSION: "0.8.0"
       run: "${{ github.action_path }}/scripts/setup-kubeconform.sh"
 
     - name: Set up Python
