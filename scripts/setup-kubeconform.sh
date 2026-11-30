@@ -3,13 +3,12 @@
 set -euo pipefail
 
 ARCH="${KUBECONFORM_ARCH:-amd64}"
-VERSION="${KUBECONFORM_VERSION:-}"
-
-# Resolve latest version if not specified
-if [[ -z "$VERSION" ]]; then
-  VERSION=$(curl -sL https://api.github.com/repos/yannh/kubeconform/releases/latest \
-    | grep tag_name | sed -E 's/.*"v([^"]+)".*/\1/')
-fi
+# Pinned rather than resolved from the GitHub API: unauthenticated API
+# calls share a 60 requests per hour limit per runner IP and fail the job
+# once it is hit.
+# renovate: datasource=github-releases depName=yannh/kubeconform
+DEFAULT_VERSION="0.8.0"
+VERSION="${KUBECONFORM_VERSION:-$DEFAULT_VERSION}"
 
 BIN_URL="https://github.com/yannh/kubeconform/releases/download/v${VERSION}/kubeconform-linux-${ARCH}.tar.gz"
 
@@ -18,14 +17,14 @@ if [[ -n "${RUNNER_TOOL_CACHE:-}" ]]; then
   BIN_DIR="$RUNNER_TOOL_CACHE/kubeconform/$VERSION/$ARCH"
   if [[ ! -x "$BIN_DIR/kubeconform" ]]; then
     mkdir -p "$BIN_DIR"
-    curl -sL "$BIN_URL" | tar xz -C "$BIN_DIR"
+    curl -fsSL "$BIN_URL" | tar xz -C "$BIN_DIR"
     chmod +x "$BIN_DIR/kubeconform"
   fi
   echo "$BIN_DIR" >> "$GITHUB_PATH"
 else
   # Local / CI without tool cache
   TMP=$(mktemp -d)
-  curl -sL "$BIN_URL" | tar xz -C "$TMP"
+  curl -fsSL "$BIN_URL" | tar xz -C "$TMP"
   sudo install -m 0755 "$TMP/kubeconform" /usr/local/bin/kubeconform
   rm -rf "$TMP"
 fi
